@@ -1,6 +1,3 @@
-
-    
-  
 name: Build AM Contactos APK
 
 on:
@@ -15,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,33 +24,28 @@ jobs:
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Preparar projeto Android
+      - name: Localizar e extrair projeto
         shell: bash
         run: |
           set -euo pipefail
-
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'AM Contactos*.zip' -printf '%f\n' | sort -V | tail -n 1)
-
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'AM_Contactos_*.zip' -print | sort -V | tail -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERRO: Não foi encontrado o ZIP AM Contactos na raiz do repositório."
+            echo "ERRO: Não foi encontrado AM_Contactos_*.zip na raiz do repositório."
             exit 1
           fi
-
-          echo "ZIP encontrado: $ZIP_FILE"
-          rm -rf project
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
-
           PROJECT_DIR=$(find project -type f -name settings.gradle.kts -print -quit | xargs -r dirname)
           if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "ERRO: O ZIP não contém um projeto Gradle Android válido."
+            echo "ERRO: O ZIP não contém settings.gradle.kts e gradlew."
             exit 1
           fi
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Construir APK de teste
+      - name: Construir APK Foss
         shell: bash
         run: |
           set -euo pipefail
