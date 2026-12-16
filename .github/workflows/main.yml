@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,42 +23,72 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # O AM Contactos usa AGP 9.5.3 e Gradle 9.8.2.
+      # Gradle 8.9 do AM Clientes não é compatível com esta base.
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Localizar e extrair projeto
+      - name: Preparar projeto Android
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'AM_Contactos_*.zip' -print | sort -V | tail -n 1)
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'AM_Contactos*.zip' -print -quit)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERRO: Não foi encontrado AM_Contactos_*.zip na raiz do repositório."
+            echo "ERRO: Não foi encontrado o ZIP do AM Contactos na raiz do repositório."
             exit 1
           fi
+
+          echo "ZIP encontrado: $ZIP_FILE"
+          rm -rf project
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
-          PROJECT_DIR=$(find project -type f -name settings.gradle.kts -print -quit | xargs -r dirname)
-          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "ERRO: O ZIP não contém settings.gradle.kts e gradlew."
+
+          PROJECT_DIR=$(find project -type f -name "settings.gradle.kts" -print -quit | xargs -r dirname)
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERRO: Não foi encontrado um projeto Gradle válido dentro do ZIP."
             exit 1
           fi
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "ERRO: O projeto não contém o Gradle Wrapper (gradlew)."
+            exit 1
+          fi
+
+          echo "Projeto Android encontrado em: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Construir APK Foss
+      - name: Construir APK
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
           chmod +x ./gradlew
+          echo "A construir o AM Contactos (Foss Debug)..."
           ./gradlew --no-daemon :app:assembleFossDebug --stacktrace
 
-      - name: Publicar APK
+      - name: Renomear APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/foss/debug" -maxdepth 1 -type f -name '*.apk' -print -quit)
+          if [ -z "$APK" ]; then
+            echo "ERRO: A compilação terminou sem gerar o APK esperado."
+            find "$PROJECT_DIR/app/build/outputs" -maxdepth 6 -type f -print || true
+            exit 1
+          fi
+          cp "$APK" "AM Contactos.apk"
+
+      - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
-          name: AM Contactos APK
-          path: project/**/app/build/outputs/apk/foss/debug/*.apk
+          namename Contactos
+          path: "AM Contactos.apk"
           if-no-files-found: error
           retention-days: 14
-
