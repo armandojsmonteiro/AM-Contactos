@@ -23,17 +23,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # O AM Contactos usa AGP 9.5.3 e Gradle 9.8.2.
-      # Gradle 8.9 do AM Clientes não é compatível com esta base.
       - name: Instalar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.8.2'
+          gradle-version: '8.9'
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Preparar projeto Android
         shell: bash
@@ -56,10 +54,6 @@ jobs:
             echo "ERRO: Não foi encontrado um projeto Gradle válido dentro do ZIP."
             exit 1
           fi
-          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "ERRO: O projeto não contém o Gradle Wrapper (gradlew)."
-            exit 1
-          fi
 
           echo "Projeto Android encontrado em: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -69,17 +63,16 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          chmod +x ./gradlew
-          echo "A construir o AM Contactos (Foss Debug)..."
-          ./gradlew --no-daemon :app:assembleFossDebug --stacktrace
+          echo "A construir o AM Contactos..."
+          gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Renomear APK
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/foss/debug" -maxdepth 1 -type f -name '*.apk' -print -quit)
-          if [ -z "$APK" ]; then
-            echo "ERRO: A compilação terminou sem gerar o APK esperado."
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK" ]; then
+            echo "ERRO: O APK não foi encontrado em: $APK"
             find "$PROJECT_DIR/app/build/outputs" -maxdepth 6 -type f -print || true
             exit 1
           fi
@@ -88,7 +81,7 @@ jobs:
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
-          namename Contactos
+          name: AM Contactos
           path: "AM Contactos.apk"
           if-no-files-found: error
           retention-days: 14
